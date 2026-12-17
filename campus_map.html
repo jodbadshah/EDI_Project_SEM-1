@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: Arial, sans-serif;
+    }
+    .popup-box h4 {
+      margin: 0 0 4px 0;
+      color: #1e3a8a;
+      font-size: 14px;
+    }
+    .popup-box p {
+      margin: 2px 0;
+      font-size: 12px;
+      color: #333;
+    }
+    .legend {
+      background: white;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Data injected from app.py
+    const PLACES = __PLACES_JSON__;
+    const ROUTE_PATH = __ROUTE_JSON__;
+    const SELECTED_NAME = __SELECTED_JSON__;
+
+    // VIT Pune Bibwewadi Campus center coordinates
+    const map = L.map("map").setView([18.4636, 73.8681], 18);
+
+    // OpenStreetMap base map
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 20,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    // Different marker colors for each category
+    const colors = {
+      "Academic": "#2563eb",
+      "Lab": "#7c3aed",
+      "Office": "#d97706",
+      "Hall": "#dc2626",
+      "Facility": "#059669",
+      "Gate": "#111827"
+    };
+
+    // Add markers for all filtered campus places
+    PLACES.forEach((p) => {
+      const color = colors[p.category] || "#2563eb";
+      const isSelected = p.name === SELECTED_NAME;
+
+      const marker = L.circleMarker([p.lat, p.lng], {
+        radius: isSelected ? 11 : 8,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.95
+      }).addTo(map);
+
+      marker.bindPopup(`
+        <div class="popup-box">
+          <h4>${p.name}</h4>
+          <p><b>Category:</b> ${p.category}</p>
+          <p><b>Location:</b> ${p.building} (${p.floor})</p>
+          <p><b>Rooms:</b> ${p.rooms}</p>
+          <p><b>Timings:</b> ${p.timings}</p>
+        </div>
+      `);
+
+      marker.bindTooltip(p.name, { direction: "top" });
+
+      if (isSelected) {
+        marker.openPopup();
+        map.setView([p.lat, p.lng], 19);
+      }
+    });
+
+    // Draw walking route if user requested directions
+    if (ROUTE_PATH && ROUTE_PATH.length >= 2) {
+      const line = L.polyline(ROUTE_PATH, {
+        color: "#059669",
+        weight: 5,
+        dashArray: "8, 6"
+      }).addTo(map);
+
+      L.circleMarker(ROUTE_PATH[0], {
+        radius: 9,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#16a34a",
+        fillOpacity: 1
+      }).addTo(map).bindTooltip("Start", { permanent: true, direction: "left" });
+
+      const last = ROUTE_PATH[ROUTE_PATH.length - 1];
+      L.circleMarker(last, {
+        radius: 9,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#dc2626",
+        fillOpacity: 1
+      }).addTo(map).bindTooltip("Destination", { permanent: true, direction: "right" });
+
+      map.fitBounds(line.getBounds().pad(0.25));
+    }
+
+    // Small legend box in bottom right corner
+    const legend = L.control({ position: "bottomright" });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create("div", "legend");
+      div.innerHTML = `
+        <b>Legend</b><br>
+        <span class="dot" style="background:#2563eb"></span>Academic<br>
+        <span class="dot" style="background:#7c3aed"></span>Lab<br>
+        <span class="dot" style="background:#d97706"></span>Office<br>
+        <span class="dot" style="background:#dc2626"></span>Hall<br>
+        <span class="dot" style="background:#059669"></span>Facility<br>
+        <span class="dot" style="background:#111827"></span>Gate
+      `;
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
